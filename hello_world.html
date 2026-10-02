@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hello World</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    
+    /* 漸層光暈流動微動畫 */
+    @keyframes pulse-slow {
+      0%, 100% {
+        transform: scale(1) translate(0px, 0px);
+        opacity: 0.45;
+      }
+      50% {
+        transform: scale(1.1) translate(15px, -15px);
+        opacity: 0.65;
+      }
+    }
+    
+    .animate-ambient-1 {
+      animation: pulse-slow 10s ease-in-out infinite;
+    }
+    
+    .animate-ambient-2 {
+      animation: pulse-slow 14s ease-in-out infinite reverse;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-purple-50 via-fuchsia-50 to-violet-100 text-slate-800 flex items-center justify-center p-6 relative overflow-hidden select-none">
+  
+  <div class="absolute inset-0 pointer-events-none overflow-hidden">
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-purple-300/40 rounded-full blur-[100px] animate-ambient-1"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-violet-300/40 rounded-full blur-[100px] animate-ambient-2"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-fuchsia-200/30 rounded-full blur-[120px]"></div>
+  </div>
+
+  <main class="relative z-10 max-w-md w-full bg-white/75 backdrop-blur-xl border border-purple-100 rounded-3xl p-8 sm:p-10 shadow-2xl shadow-purple-200/60 text-center transition-all duration-300 hover:border-purple-200 group">
+    
+    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-100/80 border border-purple-200/60 text-xs text-purple-700 font-medium tracking-wide mb-8 transition-transform duration-300 group-hover:scale-105">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+      <span>First Milestone</span>
+    </div>
+
+    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-purple-700 via-fuchsia-600 to-violet-600 mb-4 transition-all duration-300 group-hover:tracking-normal">
+      Hello, World!
+    </h1>
+
+    <p class="text-slate-600 text-sm sm:text-base leading-relaxed mb-8 font-normal">
+      一切偉大的創作，都始於這句簡單的問候。<br class="hidden sm:inline">
+      探索未知的旅程，從這裡展開。
+    </p>
+
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+      <button 
+        id="exploreBtn"
+        type="button"
+        class="w-full sm:w-auto px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-medium text-sm transition-all duration-200 shadow-lg shadow-purple-600/25 hover:shadow-purple-600/40 active:scale-95 focus:outline-none focus:ring-2 focus:ring-purple-400/50">
+        點擊問候 👋
+      </button>
+      <button 
+        id="copyBtn"
+        type="button"
+        class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 text-purple-800 font-medium text-sm transition-all duration-200 shadow-sm active:scale-95 focus:outline-none focus:ring-2 focus:ring-purple-300/50">
+        複製代碼 📋
+      </button>
+    </div>
+
+    <div id="statusToast" class="mt-6 opacity-0 transition-opacity duration-300 text-xs text-purple-700 font-medium h-5">
+      已成功複製到剪貼簿！
+    </div>
+
+  </main>
+
+  <script>
+    const exploreBtn = document.getElementById('exploreBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const statusToast = document.getElementById('statusToast');
+
+    // 提示訊息計時器
+    let toastTimeout;
+    function showToast(message) {
+      statusToast.textContent = message;
+      statusToast.classList.remove('opacity-0');
+      statusToast.classList.add('opacity-100');
+      
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        statusToast.classList.remove('opacity-100');
+        statusToast.classList.add('opacity-0');
+      }, 2000);
+    }
+
+    // 點擊問候互動
+    const greetings = [
+      '嗨！世界歡迎你 🚀',
+      '繼續保持對代碼的熱情 ✨',
+      '今天也是充滿靈感的一天 💡',
+      'Coding your dreams into reality 🌐'
+    ];
+    let greetIndex = 0;
+
+    exploreBtn.addEventListener('click', () => {
+      greetIndex = (greetIndex + 1) % greetings.length;
+      showToast(greetings[greetIndex]);
+    });
+
+    // 複製代碼互動
+    copyBtn.addEventListener('click', () => {
+      const codeSnippet = 'console.log("Hello, World!");';
+      const tempInput = document.createElement('input');
+      tempInput.value = codeSnippet;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      showToast('已複製：console.log("Hello, World!");');
+    });
+  </script>
+</body>
+</html>
