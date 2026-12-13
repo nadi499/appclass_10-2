@@ -1,4 +1,4 @@
-import { authConfig, hasFirebaseWebConfig } from "../config.js";
+import { authConfig, hasFirebaseWebConfig } from "../config.js?v=2";
 import { mockAuth } from "./mock-auth.js";
 
 const LINE_SESSION_KEY = "zouzou-line-session-v1";

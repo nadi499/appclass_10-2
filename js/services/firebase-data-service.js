@@ -1,4 +1,4 @@
-import { authConfig, hasFirebaseWebConfig } from "../config.js";
+import { authConfig, hasFirebaseWebConfig } from "../config.js?v=2";
 import { mockData } from "./mock-data-service.js?v=2";
 
 const FIREBASE_VERSION = "12.0.0";

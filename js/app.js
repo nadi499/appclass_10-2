@@ -1,4 +1,4 @@
-import { authService } from "./services/auth-service.js";
+import { authService } from "./services/auth-service.js?v=2";
 import { dataService } from "./services/data-service.js?v=2";
 import { calculateTotalMinutes, generateItinerary, generateItineraryOptions, getCountySuggestions, getReplacementCandidates, TRANSITION_BUFFER_MINUTES } from "./domain/planner.js?v=14";
 import { TAIWAN_AREAS, TAIWAN_COUNTIES } from "./domain/taiwan-areas.js";
