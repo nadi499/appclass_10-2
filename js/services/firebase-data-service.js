@@ -1,5 +1,5 @@
 import { authConfig, hasFirebaseWebConfig } from "../config.js";
-import { mockData } from "./mock-data-service.js";
+import { mockData } from "./mock-data-service.js?v=2";
 
 const FIREBASE_VERSION = "12.0.0";
 const DEFAULT_CATEGORIES = ["景點", "咖啡廳", "散步", "美食", "公園", "書店", "茶館"];
