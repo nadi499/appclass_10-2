@@ -1,4 +1,4 @@
-import { firebaseData } from "./firebase-data-service.js";
+import { firebaseData } from "./firebase-data-service.js?v=2";
 import { mockData } from "./mock-data-service.js?v=2";
 
 let activeData = mockData;
