@@ -1,6 +1,6 @@
 const SESSION_KEY = "zouzou-demo-session-v1";
 
-/** Mock authentication adapter. Replace this module with Firebase Auth later. */
+/** Demo-only authentication fallback when Firebase is not configured. */
 export const mockAuth = {
   async getCurrentUser() {
     try {

@@ -103,6 +103,7 @@ function newId(prefix) {
 /** Local mock data adapter. Its methods can be replaced by Firestore calls later. */
 export const mockData = {
   async setUserId(uid) { activeUserId = uid || "demo-guest"; },
+  async exportCurrentData() { return structuredClone(readData()); },
   async listPlaces() { return structuredClone(readData().places); },
   async listTags() { return structuredClone(readData().tags); },
   async listCategories() { return structuredClone(readData().categories); },

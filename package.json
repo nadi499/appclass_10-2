@@ -1,0 +1,8 @@
+{
+  "name": "zou-zou-trip-planner-project-b",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,6 +1,6 @@
-# 說走就走｜Project B 前端示範
+# 說走就走｜Project B
 
-本專案使用 HTML、CSS、JavaScript Modules 建置，沒有額外 npm 執行期相依套件。登入與資料層目前是模擬服務，不會連到 Firebase 或外部 API。
+本專案使用 HTML、CSS、JavaScript Modules 建置，沒有額外 npm 執行期相依套件。Google 登入使用 Firebase Authentication；登入使用者的地點、標籤、類別與行程會存於 Cloud Firestore。LINE 登入仍使用 LIFF 示範流程，尚未與 Firebase 身分合併。
 
 ## 本機預覽
 
@@ -12,12 +12,17 @@ python -m http.server 4173
 
 不要只用檔案總管直接雙擊 `index.html`；ES Modules 需要透過 HTTP 網址載入。
 
-## 示範模式
+## 資料與登入
 
-- 登入按鈕會建立本機示範登入狀態，不會呼叫 Google。
-- 地點、標籤、行程會存入瀏覽器 `localStorage`，重新整理後仍保留。
-- 不同瀏覽器或裝置不會共用資料；這不是 Firebase 雲端保存。
-- 若要清除示範資料，可在瀏覽器網站資料中清除本網站的 Local Storage。
+- Google 登入需要 Firebase Web App 設定，以及 Firebase Authentication 中啟用 Google 提供者。
+- 初次以 Google 登入時，若該帳號在 Firestore 尚無資料，網站會將此瀏覽器原有的示範資料匯入一次。
+- 雲端文件存於 `users/{uid}/places`、`tags`、`categories` 和 `itineraries`。Firestore 規則限定登入者只能讀寫自己的 `uid`。
+- 非 Firebase 登入的示範帳號仍使用瀏覽器 `localStorage`；LINE 也尚未使用 Firebase Authentication。
+- 地點封面圖會縮小後存在該地點文件中，沒有使用 Cloud Storage。
+
+## Firestore 安全規則
+
+將 [`firestore.rules`](./firestore.rules) 的內容貼到 Firebase Console → Cloud Firestore → 規則，並發布後，才能使用雲端資料。
 
 ## 自動測試
 
@@ -29,4 +34,4 @@ npm test
 
 ## GitHub Pages
 
-本機預覽不需要部署。要分享公開網址時，將整個專案提交至 GitHub，並從 Repository 的 Pages 設定部署網站根目錄。部署不會把模擬資料變成雲端共享資料；後續仍須另行串接 Firebase。
+Repository 的 Pages 設定需部署 `main` 分支的網站根目錄。Firebase Authentication 的授權網域需包含本機測試網域及 GitHub Pages 網域。

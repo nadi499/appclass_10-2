@@ -1,5 +1,5 @@
 import { authService } from "./services/auth-service.js";
-import { mockData } from "./services/mock-data-service.js";
+import { dataService } from "./services/data-service.js";
 import { calculateTotalMinutes, generateItinerary, generateItineraryOptions, getCountySuggestions, getReplacementCandidates, TRANSITION_BUFFER_MINUTES } from "./domain/planner.js?v=14";
 import { TAIWAN_AREAS, TAIWAN_COUNTIES } from "./domain/taiwan-areas.js";
 
@@ -81,7 +81,7 @@ function showToast(message, type = "success") {
 async function refreshData() {
   if (!state.user) return;
   [state.places, state.tags, state.customCategories, state.itineraries] = await Promise.all([
-    mockData.listPlaces(), mockData.listTags(), mockData.listCategories(), mockData.listItineraries(),
+    dataService.listPlaces(), dataService.listTags(), dataService.listCategories(), dataService.listItineraries(),
   ]);
 }
 
@@ -381,12 +381,14 @@ async function handleClick(event) {
     try {
       const user = await authService.signIn(button.dataset.provider);
       if (!user) return; // Mobile OAuth/LIFF is completing a redirect.
+      await dataService.setUser(user);
       state.user = user;
-      await mockData.setUserId(user.uid);
       await refreshData();
       state.route = "home";
       render();
     } catch (error) {
+      state.user = null;
+      await dataService.setUser(null).catch(() => {});
       state.loginError = readableAuthError(error);
       render();
     }
@@ -395,7 +397,7 @@ async function handleClick(event) {
   if (action === "logout") {
     await authService.signOut(state.user);
     state.user = null;
-    await mockData.setUserId(null);
+    await dataService.setUser(null);
     state.route = "home";
     render();
     return;
@@ -432,7 +434,7 @@ async function handleClick(event) {
     if (!name) { if (feedback) feedback.textContent = "請先輸入心情標籤名稱。"; input?.focus(); return; }
     try {
       const selectedIds = Array.from(document.querySelectorAll('#mood-choice-row input[name="moodTagIds"]:checked')).map((checkbox) => checkbox.value);
-      const mood = await mockData.addTag(name, "mood");
+      const mood = await dataService.addTag(name, "mood");
       await refreshData();
       const choices = document.querySelector("#mood-choice-row");
       if (choices) choices.innerHTML = renderMoodChoices([...selectedIds, mood.id]);
@@ -454,7 +456,7 @@ async function handleClick(event) {
     const category = String(input?.value || "").trim();
     if (!category) { if (feedback) feedback.textContent = "請先輸入類型名稱。"; input?.focus(); return; }
     try {
-      await mockData.addCategory(category);
+      await dataService.addCategory(category);
       await refreshData();
       const select = document.querySelector("#place-category");
       if (select && !Array.from(select.options).some((option) => option.value === category)) select.add(new Option(category, category));
@@ -468,7 +470,7 @@ async function handleClick(event) {
   }
   if (action === "delete-place") {
     if (window.confirm("確定刪除這個地點？已保存行程中的地點快照會保留。")) {
-      await mockData.deletePlace(button.dataset.id);
+      await dataService.deletePlace(button.dataset.id);
       await refreshData();
       state.editingPlaceId = null;
       state.route = "places";
@@ -480,7 +482,7 @@ async function handleClick(event) {
   if (action === "toggle-visited") {
     const place = state.places.find((item) => item.id === button.dataset.id);
     if (place) {
-      await mockData.setPlaceVisited(place.id, !place.visited);
+      await dataService.setPlaceVisited(place.id, !place.visited);
       await refreshData();
       showToast(place.visited ? "已改回未造訪" : "已標記為造訪");
     }
@@ -498,7 +500,7 @@ async function handleClick(event) {
   }
   if (action === "delete-itinerary") {
     if (window.confirm("確定刪除這份已保存行程？此操作無法復原。")) {
-      await mockData.deleteItinerary(button.dataset.id);
+      await dataService.deleteItinerary(button.dataset.id);
       await refreshData();
       showToast("行程已刪除");
     }
@@ -516,7 +518,7 @@ async function handleClick(event) {
   if (action === "open-save-modal") { state.modal = { type: "save" }; render(); return; }
   if (action === "save-existing") {
     if (!state.activeItinerary) return;
-    await mockData.saveItinerary(state.activeItinerary);
+    await dataService.saveItinerary(state.activeItinerary);
     await refreshData();
     showToast("行程修改已保存");
     return;
@@ -536,7 +538,7 @@ async function handleClick(event) {
     const tag = state.tags.find((item) => item.id === button.dataset.id);
     if (tag && window.confirm(`刪除「${tag.name}」後，地點上的這個標籤也會移除。確定繼續？`)) {
       try {
-        await mockData.deleteTag(tag.id);
+        await dataService.deleteTag(tag.id);
         await refreshData();
         showToast("標籤已刪除");
       } catch (error) { showToast(error.message, "error"); }
@@ -547,7 +549,7 @@ async function handleClick(event) {
     const category = button.dataset.category;
     if (category && window.confirm(`刪除「${category}」後，使用這個類別的地點會改為「景點」。確定繼續？`)) {
       try {
-        await mockData.deleteCategory(category);
+        await dataService.deleteCategory(category);
         await refreshData();
         showToast("地點類別已刪除");
       } catch (error) { showToast(error.message, "error"); }
@@ -586,7 +588,7 @@ async function handleSubmit(event) {
       coverImage: state.coverImageDataUrl,
     };
     try {
-      await mockData.savePlace(payload);
+      await dataService.savePlace(payload);
       await refreshData();
       state.editingPlaceId = null;
       state.coverImageDataUrl = "";
@@ -629,7 +631,7 @@ async function handleSubmit(event) {
   }
   if (form.id === "tag-form") {
     try {
-      await mockData.addTag(String(data.get("name") || ""));
+      await dataService.addTag(String(data.get("name") || ""));
       await refreshData();
       render();
       showToast("自訂標籤已新增");
@@ -660,7 +662,7 @@ async function handleSubmit(event) {
       estimatedTotalMinutes: calculateTotalMinutes(state.currentDraft.items),
     };
     try {
-      const saved = await mockData.saveItinerary(itinerary);
+      const saved = await dataService.saveItinerary(itinerary);
       await refreshData();
       state.activeItinerary = saved;
       state.currentDraft = null;
@@ -773,8 +775,14 @@ async function init() {
   try { state.user = await authService.getCurrentUser(); }
   catch (error) { state.loginError = readableAuthError(error); }
   if (state.user) {
-    await mockData.setUserId(state.user.uid);
-    await refreshData();
+    try {
+      await dataService.setUser(state.user);
+      await refreshData();
+    } catch (error) {
+      state.loginError = readableAuthError(error);
+      state.user = null;
+      await dataService.setUser(null).catch(() => {});
+    }
   }
   render();
 }
@@ -784,6 +792,8 @@ function readableAuthError(error) {
   if (["auth/unauthorized-domain", "auth/unauthorized-continue-uri"].includes(code)) return "登入網域尚未加入 Firebase Authorized domains。";
   if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(code)) return "登入視窗已關閉，尚未完成登入。";
   if (code === "auth/popup-blocked") return "瀏覽器封鎖登入視窗，請允許彈出視窗後重試。";
+  if (code === "permission-denied") return "Firestore 尚未允許此帳號存取資料。請先發布專案提供的使用者安全規則。";
+  if (code === "unavailable") return "目前無法連線至 Firestore，請檢查網路後重試。";
   return error?.message || "登入失敗，請稍後重試。";
 }
 
