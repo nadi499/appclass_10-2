@@ -1,6 +1,6 @@
 # 說走就走｜Project B
 
-本專案使用 HTML、CSS、JavaScript Modules 建置，沒有額外 npm 執行期相依套件。Google 登入使用 Firebase Authentication；登入使用者的地點、標籤、類別與行程會存於 Cloud Firestore。LINE 登入仍使用 LIFF 示範流程，尚未與 Firebase 身分合併。
+本專案使用 HTML、CSS、JavaScript Modules 建置，沒有額外 npm 執行期相依套件。Google 登入使用 Firebase Authentication；登入使用者的地點、標籤、類別與行程會存於 Cloud Firestore。本版本只提供 Google 登入，不提供 LINE 登入。
 
 ## 本機預覽
 

@@ -102,9 +102,9 @@ function navButton(route, label, iconName) {
 
 function renderLogin() {
   const status = authService.getProviderStatus();
-  const modeLabel = status.google === "demo" || status.line === "demo"
-    ? "尚有登入服務未設定；未設定的按鈕會使用本機示範帳號。"
-    : "Google 使用 Firebase Authentication；LINE 使用 LIFF。";
+  const modeLabel = status.google === "demo"
+    ? "Google 登入尚未設定，會使用本機示範帳號。"
+    : "Google 登入使用 Firebase Authentication，地點與行程資料儲存在 Firestore。";
   root.innerHTML = `
     <main class="login-shell">
       <section class="login-story">
@@ -122,10 +122,10 @@ function renderLogin() {
           <span class="login-kicker">YOUR PERSONAL COLLECTION</span>
           <h2>先為自己留一個空間。</h2>
           <p>登入後整理地點、設定今天的心情與時間，再讓收藏陪你出發。</p>
-          <div class="login-providers"><button class="provider-button provider-google" data-action="sign-in" data-provider="google"><span class="provider-icon google-icon">G</span><span>使用 Google 登入</span>${status.google === "demo" ? `<span class="demo-tag">示範</span>` : ""}</button><button class="provider-button provider-line" data-action="sign-in" data-provider="line"><span class="provider-icon line-icon">L</span><span>使用 LINE 登入</span>${status.line === "demo" ? `<span class="demo-tag">示範</span>` : ""}</button></div>
+          <div class="login-providers"><button class="provider-button provider-google" data-action="sign-in" data-provider="google"><span class="provider-icon google-icon">G</span><span>使用google 登入</span>${status.google === "demo" ? `<span class="demo-tag">示範</span>` : ""}</button></div>
           <div class="demo-note"><span class="demo-dot"></span><span>${escapeHTML(modeLabel)}</span></div>
           ${state.loginError ? `<div class="login-error" role="alert">${icon("close", 15)} ${escapeHTML(state.loginError)}</div>` : ""}
-          <div class="login-privacy">${icon("heart", 15)} 你的示範資料只保存在這個瀏覽器。</div>
+          <div class="login-privacy">${icon("heart", 15)} ${status.google === "demo" ? "示範資料只保存在這個瀏覽器。" : "使用 Google 帳號登入後，地點與行程會儲存在 Firestore。"}</div>
         </div>
         <div class="login-bottom">說走就走 <span>·</span> 慢一點也沒關係</div>
       </section>
