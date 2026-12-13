@@ -1,4 +1,4 @@
-import { authConfig, hasFirebaseWebConfig } from "../config.js?v=2";
+import { authConfig, hasFirebaseWebConfig } from "../config.js?v=3";
 import { mockAuth } from "./mock-auth.js";
 
 const LINE_SESSION_KEY = "zouzou-line-session-v1";
@@ -114,9 +114,14 @@ export const authService = {
   async getCurrentUser() {
     if (!firebaseConfigured()) return readLineSession() || await mockAuth.getCurrentUser();
     const { auth, authSdk } = await getFirebase();
-    try { await authSdk.getRedirectResult(auth); }
-    catch (error) { console.warn("Google redirect result:", error.code || error.message); }
+    let redirectResult = null;
+    let redirectError = null;
+    try { redirectResult = await authSdk.getRedirectResult(auth); }
+    catch (error) { redirectError = error; }
+    if (redirectResult?.user) return normalizeFirebaseUser(redirectResult.user, "google");
+    await auth.authStateReady();
     if (auth.currentUser) return normalizeFirebaseUser(auth.currentUser, "google");
+    if (redirectError) throw redirectError;
     return readLineSession();
   },
 
@@ -128,15 +133,16 @@ export const authService = {
     const { auth, authSdk } = await getFirebase();
     const googleProvider = new authSdk.GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: "select_account" });
-    if (mobileBrowser()) {
-      await authSdk.signInWithRedirect(auth, googleProvider);
-      return null;
-    }
     try {
       const credential = await authSdk.signInWithPopup(auth, googleProvider);
       return normalizeFirebaseUser(credential.user, "google");
     } catch (error) {
-      if (error.code === "auth/popup-blocked" || error.code === "auth/cancelled-popup-request") {
+      const shouldRedirect = error.code === "auth/popup-blocked"
+        || (mobileBrowser() && [
+          "auth/operation-not-supported-in-this-environment",
+          "auth/web-storage-unsupported",
+        ].includes(error.code));
+      if (shouldRedirect) {
         await authSdk.signInWithRedirect(auth, googleProvider);
         return null;
       }

@@ -26,12 +26,13 @@ test("地點新增、修改及刪除後可由模擬資料服務讀取", async ()
   assert.ok((await mockData.listPlaces()).some((item) => item.id === original.id));
 });
 
-test("自訂標籤刪除時同步移除地點上的標籤參照", async () => {
-  const tag = await mockData.addTag("測試標籤");
-  const place = await mockData.savePlace({ name: "標籤地點", city: "台北市", category: "公園", energyLevel: "low", customTagIds: [tag.id] });
+test("只支援心情標籤，不提供一般自訂標籤", async () => {
+  await assert.rejects(mockData.addTag("一般標籤", "custom"), /只支援心情標籤/);
+  const tag = await mockData.addTag("想散步");
+  const place = await mockData.savePlace({ name: "心情地點", city: "台北市", category: "公園", energyLevel: "low", moodTagIds: [tag.id] });
   await mockData.deleteTag(tag.id);
   const updated = (await mockData.listPlaces()).find((item) => item.id === place.id);
-  assert.deepEqual(updated.customTagIds, []);
+  assert.deepEqual(updated.moodTagIds, []);
   assert.ok(!(await mockData.listTags()).some((item) => item.id === tag.id));
 });
 

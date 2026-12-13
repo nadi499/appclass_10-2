@@ -1,5 +1,5 @@
-import { authConfig, hasFirebaseWebConfig } from "../config.js?v=2";
-import { mockData } from "./mock-data-service.js?v=2";
+import { authConfig, hasFirebaseWebConfig } from "../config.js?v=3";
+import { mockData } from "./mock-data-service.js?v=3";
 
 const FIREBASE_VERSION = "12.0.0";
 const DEFAULT_CATEGORIES = ["景點", "咖啡廳", "散步", "美食", "公園", "書店", "茶館"];
@@ -75,9 +75,9 @@ async function migrateLocalData(uid, legacyData) {
   await firestoreSdk.setDoc(migrationRef, { completedAt: new Date().toISOString(), source: "browser-local-data" });
 }
 
-function uniqueError(name, type) {
-  if (!name) return new Error(type === "mood" ? "請輸入心情名稱。" : "請輸入標籤名稱。");
-  return new Error(type === "mood" ? "已有相同名稱的心情。" : "已有相同名稱的標籤。");
+function uniqueError(name) {
+  if (!name) return new Error("請輸入心情名稱。");
+  return new Error("已有相同名稱的心情。");
 }
 
 export const firebaseData = {
@@ -87,7 +87,7 @@ export const firebaseData = {
   },
 
   async listPlaces() { return readCollection("places"); },
-  async listTags() { return readCollection("tags"); },
+  async listTags() { return (await readCollection("tags")).filter((tag) => tag.tagType === "mood"); },
   async listCategories() {
     const documents = await readCollection("categories");
     return documents.map((item) => item.name).filter(Boolean);
@@ -106,7 +106,6 @@ export const firebaseData = {
       ...input,
       id: ref.id,
       moodTagIds: Array.isArray(input.moodTagIds) ? input.moodTagIds : [],
-      customTagIds: Array.isArray(input.customTagIds) ? input.customTagIds : [],
       createdAt: existing?.exists() ? existing.data().createdAt : (input.createdAt || now),
       updatedAt: now,
     };
@@ -127,15 +126,15 @@ export const firebaseData = {
     });
   },
 
-  async addTag(name, tagType = "custom") {
+  async addTag(name, tagType = "mood") {
     const cleaned = String(name || "").trim();
-    if (!cleaned) throw uniqueError(cleaned, tagType);
-    if (!["mood", "custom"].includes(tagType)) throw new Error("無法新增這種標籤類型。");
+    if (tagType !== "mood") throw new Error("目前只支援心情標籤。");
+    if (!cleaned) throw uniqueError(cleaned);
     const tags = await this.listTags();
-    if (tags.some((tag) => tag.name.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) throw uniqueError(cleaned, tagType);
+    if (tags.some((tag) => tag.name.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) throw uniqueError(cleaned);
     const { db, firestoreSdk } = await getFirestore();
     const ref = firestoreSdk.doc(firestoreSdk.collection(db, "users", requireUserId(), "tags"));
-    const tag = { id: ref.id, name: cleaned, tagType, isDefault: false, createdAt: new Date().toISOString() };
+    const tag = { id: ref.id, name: cleaned, tagType: "mood", isDefault: false, createdAt: new Date().toISOString() };
     await firestoreSdk.setDoc(ref, tag);
     return tag;
   },
@@ -174,16 +173,15 @@ export const firebaseData = {
     const { db, firestoreSdk } = await getFirestore();
     const uid = requireUserId();
     const tag = (await this.listTags()).find((item) => item.id === tagId);
-    if (!tag || tag.isDefault) throw new Error("預設標籤不能刪除。");
+    if (!tag || tag.isDefault || tag.tagType !== "mood") throw new Error("只能刪除自訂心情標籤。");
     const places = await this.listPlaces();
     const operations = places.map((place) => {
       const moodTagIds = (place.moodTagIds || []).filter((id) => id !== tagId);
-      const customTagIds = (place.customTagIds || []).filter((id) => id !== tagId);
-      if (moodTagIds.length === (place.moodTagIds || []).length && customTagIds.length === (place.customTagIds || []).length) return null;
+      if (moodTagIds.length === (place.moodTagIds || []).length) return null;
       return {
         type: "update",
         ref: firestoreSdk.doc(db, "users", uid, "places", place.id),
-        data: { moodTagIds, customTagIds, updatedAt: new Date().toISOString() },
+        data: { moodTagIds, updatedAt: new Date().toISOString() },
       };
     }).filter(Boolean);
     operations.push({ type: "delete", ref: firestoreSdk.doc(db, "users", uid, "tags", tagId) });

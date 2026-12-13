@@ -105,7 +105,7 @@ export const mockData = {
   async setUserId(uid) { activeUserId = uid || "demo-guest"; },
   async exportCurrentData() { return structuredClone(readData()); },
   async listPlaces() { return structuredClone(readData().places); },
-  async listTags() { return structuredClone(readData().tags); },
+  async listTags() { return structuredClone(readData().tags.filter((tag) => tag.tagType === "mood")); },
   async listCategories() { return structuredClone(readData().categories); },
   async listItineraries() { return structuredClone(readData().itineraries); },
 
@@ -141,13 +141,13 @@ export const mockData = {
     writeData(data);
   },
 
-  async addTag(name, tagType = "custom") {
+  async addTag(name, tagType = "mood") {
     const data = readData();
     const cleaned = String(name || "").trim();
-    if (!cleaned) throw new Error(tagType === "mood" ? "請輸入心情名稱。" : "請輸入標籤名稱。");
-    if (!["mood", "custom"].includes(tagType)) throw new Error("無法新增這種標籤類型。");
+    if (tagType !== "mood") throw new Error("目前只支援心情標籤。");
+    if (!cleaned) throw new Error("請輸入心情名稱。");
     if (data.tags.some((tag) => tag.name.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) throw new Error("已有相同名稱的標籤。");
-    const tag = { id: newId(tagType), name: cleaned, tagType, isDefault: false, createdAt: new Date().toISOString() };
+    const tag = { id: newId("mood"), name: cleaned, tagType: "mood", isDefault: false, createdAt: new Date().toISOString() };
     data.tags.push(tag);
     writeData(data);
     return structuredClone(tag);
@@ -176,12 +176,11 @@ export const mockData = {
   async deleteTag(tagId) {
     const data = readData();
     const target = data.tags.find((tag) => tag.id === tagId);
-    if (!target || target.isDefault) throw new Error("預設標籤不能刪除。");
+    if (!target || target.isDefault || target.tagType !== "mood") throw new Error("只能刪除自訂心情標籤。");
     data.tags = data.tags.filter((tag) => tag.id !== tagId);
     data.places = data.places.map((place) => ({
       ...place,
       moodTagIds: (place.moodTagIds || []).filter((id) => id !== tagId),
-      customTagIds: (place.customTagIds || []).filter((id) => id !== tagId),
     }));
     writeData(data);
   },

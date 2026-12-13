@@ -1,5 +1,5 @@
-import { authService } from "./services/auth-service.js?v=2";
-import { dataService } from "./services/data-service.js?v=2";
+import { authService } from "./services/auth-service.js?v=4";
+import { dataService } from "./services/data-service.js?v=3";
 import { calculateTotalMinutes, generateItinerary, generateItineraryOptions, getCountySuggestions, getReplacementCandidates, TRANSITION_BUFFER_MINUTES } from "./domain/planner.js?v=14";
 import { TAIWAN_AREAS, TAIWAN_COUNTIES } from "./domain/taiwan-areas.js";
 
@@ -32,6 +32,7 @@ const ICONS = {
 const state = {
   user: null,
   loginError: "",
+  dataError: "",
   route: "home",
   places: [],
   tags: [],
@@ -54,7 +55,6 @@ const icon = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox
 const cityList = () => TAIWAN_COUNTIES;
 const categoryOptions = () => [...CATEGORY_OPTIONS, ...state.customCategories];
 const moodTags = () => state.tags.filter((tag) => tag.tagType === "mood");
-const customTags = () => state.tags.filter((tag) => tag.tagType === "custom");
 const tagName = (id) => state.tags.find((tag) => tag.id === id)?.name || "已移除標籤";
 const durationText = (minutes = 0) => {
   const value = Number(minutes) || 0;
@@ -92,7 +92,7 @@ function pageTitle() {
   if (state.route === "results") return ["行程草稿", "調整每一站，直到它符合你今天的步調。"];
   if (state.route === "saved") return ["已存行程", "把喜歡的安排留下來，下次再打開。"];
   if (state.route === "itinerary-detail") return ["行程內容", "這份行程保留儲存當下的地點資料。"];
-  if (state.route === "settings") return ["個人設定", "管理心情、標籤與地點類別。"];
+  if (state.route === "settings") return ["個人設定", "管理心情與地點類別。"];
   return ["今天想去哪裡？", "從你的口袋清單裡，挑一段剛剛好的出走。"];
 }
 
@@ -122,7 +122,7 @@ function renderLogin() {
           <span class="login-kicker">YOUR PERSONAL COLLECTION</span>
           <h2>先為自己留一個空間。</h2>
           <p>登入後整理地點、設定今天的心情與時間，再讓收藏陪你出發。</p>
-          <div class="login-providers"><button class="provider-button provider-google" data-action="sign-in" data-provider="google"><span class="provider-icon google-icon">G</span><span>使用google 登入</span>${status.google === "demo" ? `<span class="demo-tag">示範</span>` : ""}</button></div>
+          <div class="login-providers"><button class="provider-button provider-google" data-action="sign-in" data-provider="google"><span>使用google 登入</span>${status.google === "demo" ? `<span class="demo-tag">示範</span>` : ""}</button></div>
           <div class="demo-note"><span class="demo-dot"></span><span>${escapeHTML(modeLabel)}</span></div>
           ${state.loginError ? `<div class="login-error" role="alert">${icon("close", 15)} ${escapeHTML(state.loginError)}</div>` : ""}
           <div class="login-privacy">${icon("heart", 15)} ${status.google === "demo" ? "示範資料只保存在這個瀏覽器。" : "使用 Google 帳號登入後，地點與行程會儲存在 Firestore。"}</div>
@@ -152,6 +152,25 @@ function renderShell() {
       ${renderModal()}
       ${state.toast ? `<div class="toast toast-${state.toast.type}" role="status">${icon(state.toast.type === "error" ? "close" : "check", 16)}${escapeHTML(state.toast.message)}</div>` : ""}
     </div>`;
+}
+
+function renderDataLoadError() {
+  root.innerHTML = `
+    <main class="login-shell">
+      <section class="login-story">
+        <div class="brand brand-light"><span class="brand-mark">${icon("sparkle", 21)}</span><span>說走就走</span></div>
+        <div class="login-copy"><p class="eyebrow">YOUR PERSONAL COLLECTION</p><h1>登入成功，<br />資料還在路上。</h1><p class="login-lede">Google 帳號已登入。請檢查網路後重試資料連線。</p></div>
+        <div class="login-art" aria-hidden="true"><div class="sun"></div><div class="hill hill-one"></div><div class="hill hill-two"></div><div class="stone"></div></div>
+        <p class="login-footnote">你的登入狀態已保留</p>
+      </section>
+      <section class="login-panel"><div class="login-card"><span class="login-kicker">DATA CONNECTION</span><h2>無法載入雲端資料</h2><p>目前已登入 ${escapeHTML(state.user?.displayName || "Google 帳號")}，但收藏或行程資料暫時無法讀取。</p><div class="login-error" role="alert">${icon("close", 15)} ${escapeHTML(state.dataError)}</div><div class="login-providers"><button class="button button-dark" data-action="retry-data">重新連線</button><button class="button button-outline" data-action="logout">登出 Google 帳號</button></div></div></section>
+    </main>`;
+}
+
+async function loadUserData() {
+  await dataService.setUser(state.user);
+  await refreshData();
+  state.dataError = "";
 }
 
 function pageHeaderAction() {
@@ -184,7 +203,7 @@ function renderHomePage() {
 }
 
 function renderPlaceCard(place) {
-  const tagIds = [...(place.moodTagIds || []), ...(place.customTagIds || [])];
+  const tagIds = place.moodTagIds || [];
   return `<article class="place-card"><div class="place-art art-${escapeHTML(place.category || "other").replace(/[^\u4e00-\u9fa5a-zA-Z]/g, "")} ${place.coverImage ? "has-cover-image" : ""}">${place.coverImage ? `<img class="place-cover-image" src="${escapeHTML(place.coverImage)}" alt="" loading="lazy" />` : `<span class="art-sun"></span><span class="art-shape shape-a"></span><span class="art-shape shape-b"></span><span class="art-shape shape-c"></span>`}<span class="category-pill">${escapeHTML(place.category || "地點")}</span></div><div class="place-card-body"><div class="place-title-row"><h3>${escapeHTML(place.name)}</h3><button class="icon-button small ${place.visited ? "is-liked" : ""}" data-action="toggle-visited" data-id="${escapeHTML(place.id)}" aria-label="${place.visited ? "取消造訪" : "標記造訪"}">${icon(place.visited ? "check" : "heart", 17)}</button></div><p class="place-location">${icon("pin", 13)} ${escapeHTML(place.city)}${place.district ? ` · ${escapeHTML(place.district)}` : ""}</p><div class="place-meta">${icon("clock", 13)} 約 ${durationText(place.estimatedDurationMinutes || 60)} <span>·</span><span class="energy-dot energy-${escapeHTML(place.energyLevel || "medium")}"></span>${ENERGY_LABELS[place.energyLevel] || "中"}體力</div><div class="tag-list">${tagIds.slice(0, 3).map((id) => `<span class="tag-chip">${escapeHTML(tagName(id))}</span>`).join("")}</div><div class="place-actions"><button class="button button-soft button-small" data-action="edit-place" data-id="${escapeHTML(place.id)}">${icon("edit", 14)} 編輯</button>${place.url ? `<a class="icon-button link-button" href="${escapeHTML(place.url)}" target="_blank" rel="noopener noreferrer" aria-label="開啟地點連結">${icon("external", 16)}</a>` : ""}</div></div></article>`;
 }
 
@@ -213,7 +232,7 @@ function renderMoodChoices(selected = []) {
 
 function renderPlaceForm() {
   const place = state.places.find((item) => item.id === state.editingPlaceId) || {
-    name: "", city: "台北市", district: "", category: "景點", moodTagIds: [], customTagIds: [], energyLevel: "medium", visited: false, estimatedDurationMinutes: null, openingHoursText: "", description: "", url: "", coverImage: "",
+    name: "", city: "台北市", district: "", category: "景點", moodTagIds: [], energyLevel: "medium", visited: false, estimatedDurationMinutes: null, openingHoursText: "", description: "", url: "", coverImage: "",
   };
   const stayMinutes = Number(place.estimatedDurationMinutes) || 0;
   const stayHours = stayMinutes ? Math.floor(stayMinutes / 60) : "";
@@ -226,9 +245,9 @@ function renderPlaceForm() {
       <label class="field"><span>區域</span><input name="district" maxlength="40" placeholder="例如：大同區" value="${escapeHTML(place.district || "")}" /></label>
       <div class="field"><span>類型 <b>*</b></span><div class="category-field-control"><select name="category" id="place-category" required data-last-value="${escapeHTML(place.category || CATEGORY_OPTIONS[0])}">${categoryOptions().map((category) => `<option value="${escapeHTML(category)}" ${place.category === category ? "selected" : ""}>${escapeHTML(category)}</option>`).join("")}</select><button class="button button-outline button-small" type="button" data-action="show-place-category">${icon("plus", 14)} 新增類型</button></div><div id="category-create-row" class="category-create-row" hidden><input id="place-new-category" maxlength="24" placeholder="輸入新的地點類型" aria-label="新的地點類型" /><button class="button button-dark button-small" type="button" data-action="add-place-category">新增</button></div><small id="category-create-feedback" class="category-create-feedback" aria-live="polite"></small></div>
       <fieldset class="field field-full cover-image-field"><legend>封面圖片 <small>選填</small></legend><div class="cover-image-editor"><div id="place-cover-preview" class="cover-preview">${state.coverImageDataUrl ? `<img src="${escapeHTML(state.coverImageDataUrl)}" alt="封面圖片預覽" />` : `<span>尚未上傳封面圖片</span>`}</div><div class="cover-upload-controls"><input id="place-cover-file" name="coverImageFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="上傳地點封面圖片" /><small>支援 JPG、PNG、WEBP；圖片會自動縮小並儲存在這個瀏覽器。</small><button class="button button-outline button-small" type="button" data-action="remove-cover-image" ${state.coverImageDataUrl ? "" : "hidden"}>移除圖片</button><small id="cover-image-feedback" aria-live="polite"></small></div></div></fieldset>
-      <fieldset class="field field-full"><legend>心情標籤 <small>可複選</small></legend><div id="mood-choice-row" class="choice-row">${renderMoodChoices(place.moodTagIds || [])}</div><button class="button button-outline button-small mood-add-trigger" type="button" data-action="show-place-mood">${icon("plus", 14)} 新增心情</button><div id="mood-create-row" class="category-create-row" hidden><input id="place-new-mood" maxlength="24" placeholder="輸入新的心情標籤" aria-label="新的心情標籤" /><button class="button button-dark button-small" type="button" data-action="add-place-mood">新增</button></div><small id="mood-create-feedback" class="category-create-feedback" aria-live="polite"></small>${customTags().length ? `<div class="choice-row custom-choices">${customTags().map((tag) => `<label class="choice-chip ${((place.customTagIds || []).includes(tag.id)) ? "is-selected" : ""}"><input type="checkbox" name="customTagIds" value="${escapeHTML(tag.id)}" ${((place.customTagIds || []).includes(tag.id)) ? "checked" : ""} /><span>${escapeHTML(tag.name)}</span></label>`).join("")}</div>` : ""}</fieldset>
+      <fieldset class="field field-full"><legend>心情標籤 <small>可複選</small></legend><div id="mood-choice-row" class="choice-row">${renderMoodChoices(place.moodTagIds || [])}</div><button class="button button-outline button-small mood-add-trigger" type="button" data-action="show-place-mood">${icon("plus", 14)} 新增心情</button><div id="mood-create-row" class="category-create-row" hidden><input id="place-new-mood" maxlength="24" placeholder="輸入新的心情標籤" aria-label="新的心情標籤" /><button class="button button-dark button-small" type="button" data-action="add-place-mood">新增</button></div><small id="mood-create-feedback" class="category-create-feedback" aria-live="polite"></small></fieldset>
       <fieldset class="field field-full"><legend>體力需求 <b>*</b></legend><div class="segmented-control">${["low", "medium", "high"].map((energy) => `<label class="segment ${place.energyLevel === energy ? "is-selected" : ""}"><input type="radio" name="energyLevel" value="${energy}" ${place.energyLevel === energy ? "checked" : ""} required /><span class="energy-dot energy-${energy}"></span>${ENERGY_LABELS[energy]}</label>`).join("")}</div></fieldset>
-      <fieldset class="field"><legend>預估停留時間 <b>*</b></legend><div class="time-input-pair"><div class="input-suffix"><input name="estimatedHours" type="number" min="0" max="8" step="1" placeholder="0" inputmode="numeric" aria-label="預估停留小時" value="${stayHours}" /><span>小時</span></div><div class="input-suffix"><input name="estimatedMinutePart" type="number" min="0" max="59" step="1" placeholder="0" inputmode="numeric" aria-label="預估停留分鐘" value="${stayMinutePart}" /><span>分鐘</span></div></div><small>自行輸入小時與分鐘，合計需為 1 分鐘至 8 小時。</small></fieldset>
+      <fieldset class="field"><legend>預估停留時間 <b>*</b></legend><div class="time-input-pair"><div class="input-suffix"><input name="estimatedHours" type="number" min="0" max="24" step="1" placeholder="0" inputmode="numeric" aria-label="預估停留小時" value="${stayHours}" /><span>小時</span></div><div class="input-suffix"><input name="estimatedMinutePart" type="number" min="0" max="59" step="1" placeholder="0" inputmode="numeric" aria-label="預估停留分鐘" value="${stayMinutePart}" /><span>分鐘</span></div></div><small>自行輸入小時與分鐘，合計需為 1 分鐘至 24 小時。</small></fieldset>
       <label class="field"><span>營業時間</span><input name="openingHoursText" maxlength="120" placeholder="例如：週二至週日 11:00–19:00" value="${escapeHTML(place.openingHoursText || "")}" /><small>只顯示你填寫的資訊，不會自動判斷營業中。</small></label>
       <label class="field field-full"><span>地點連結</span><input name="url" type="url" maxlength="500" placeholder="https://..." value="${escapeHTML(place.url || "")}" /><small>僅接受 http:// 或 https:// 網址。</small></label>
       <label class="field field-full"><span>描述</span><textarea name="description" rows="3" maxlength="500" placeholder="記下喜歡這裡的原因或想做的事">${escapeHTML(place.description || "")}</textarea></label>
@@ -345,7 +364,7 @@ function renderSettingsPage() {
       ? "地點與行程資料目前保存在此瀏覽器，不會同步至其他裝置。"
       : "地點與行程資料保存在此瀏覽器的本機儲存空間。清除瀏覽器資料會移除示範資料。";
   const logoutLabel = isFirebaseUser ? `登出${accountType}` : isLineUser ? "登出 LINE 帳號" : "登出示範帳號";
-  return `<div class="settings-grid"><section class="settings-card"><div class="settings-heading"><div class="form-icon">${icon("heart", 19)}</div><div><h2>個人管理</h2><p>管理已建立的心情、標籤和類型；新增心情與類型可在地點表單完成。</p></div></div><h3 class="subsection-label">預設心情</h3>${tagList(defaultMoods)}<h3 class="subsection-label">我的心情</h3>${tagList(customMoods)}<h3 class="subsection-label">我的標籤</h3>${tagList(customTags())}<form id="tag-form" class="inline-form"><label class="field"><span>新增標籤</span><input name="name" maxlength="24" placeholder="例如：適合帶家人" required /></label><button class="button button-dark" type="submit">${icon("plus")} 新增</button></form><h3 class="subsection-label">預設地點類型</h3><div class="settings-tag-list">${CATEGORY_OPTIONS.map((category) => `<span class="tag-chip tag-default">${escapeHTML(category)}<small>預設</small></span>`).join("")}</div><h3 class="subsection-label">自訂地點類型</h3>${state.customCategories.length ? `<div class="settings-tag-list">${state.customCategories.map((category) => `<span class="tag-chip">${escapeHTML(category)}<button data-action="delete-category" data-category="${escapeHTML(category)}" aria-label="刪除${escapeHTML(category)}">${icon("close", 13)}</button></span>`).join("")}</div>` : `<p class="subtle-copy">尚未建立自訂地點類型。</p>`}</section><section class="settings-card account-card"><div class="settings-heading"><div class="form-icon">${icon("compass", 19)}</div><div><h2>${accountType}</h2><p>${accountDescription}</p></div></div><div class="account-profile">${avatar(state.user)}<div><strong>${escapeHTML(state.user?.displayName || "示範使用者")}</strong><span>${escapeHTML(state.user?.email || "lin@example.test")}</span></div></div><div class="account-note">${icon("leaf", 16)} ${storageDescription}</div><button class="button button-outline" data-action="logout">${icon("logout", 15)} ${logoutLabel}</button></section></div>`;
+  return `<div class="settings-grid"><section class="settings-card"><div class="settings-heading"><div class="form-icon">${icon("heart", 19)}</div><div><h2>個人管理</h2><p>管理已建立的心情與地點類型；新增心情與類型可在地點表單完成。</p></div></div><h3 class="subsection-label">預設心情</h3>${tagList(defaultMoods)}<h3 class="subsection-label">我的心情</h3>${tagList(customMoods)}<h3 class="subsection-label">預設地點類型</h3><div class="settings-tag-list">${CATEGORY_OPTIONS.map((category) => `<span class="tag-chip tag-default">${escapeHTML(category)}<small>預設</small></span>`).join("")}</div><h3 class="subsection-label">自訂地點類型</h3>${state.customCategories.length ? `<div class="settings-tag-list">${state.customCategories.map((category) => `<span class="tag-chip">${escapeHTML(category)}<button data-action="delete-category" data-category="${escapeHTML(category)}" aria-label="刪除${escapeHTML(category)}">${icon("close", 13)}</button></span>`).join("")}</div>` : `<p class="subtle-copy">尚未建立自訂地點類型。</p>`}</section><section class="settings-card account-card"><div class="settings-heading"><div class="form-icon">${icon("compass", 19)}</div><div><h2>${accountType}</h2><p>${accountDescription}</p></div></div><div class="account-profile">${avatar(state.user)}<div><strong>${escapeHTML(state.user?.displayName || "示範使用者")}</strong><span>${escapeHTML(state.user?.email || "lin@example.test")}</span></div></div><div class="account-note">${icon("leaf", 16)} ${storageDescription}</div><button class="button button-outline" data-action="logout">${icon("logout", 15)} ${logoutLabel}</button></section></div>`;
 }
 
 function renderEmpty(title, description, buttonText, action) {
@@ -392,17 +411,21 @@ async function handleClick(event) {
   const action = button.dataset.action;
   if (action === "sign-in") {
     state.loginError = "";
+    let user = null;
     try {
-      const user = await authService.signIn(button.dataset.provider);
+      user = await authService.signIn(button.dataset.provider);
       if (!user) return; // Mobile OAuth/LIFF is completing a redirect.
-      await dataService.setUser(user);
       state.user = user;
-      await refreshData();
+      try {
+        await loadUserData();
+      } catch (error) {
+        state.dataError = readableAuthError(error);
+        render();
+        return;
+      }
       state.route = "home";
       render();
     } catch (error) {
-      state.user = null;
-      await dataService.setUser(null).catch(() => {});
       state.loginError = readableAuthError(error);
       render();
     }
@@ -411,8 +434,21 @@ async function handleClick(event) {
   if (action === "logout") {
     await authService.signOut(state.user);
     state.user = null;
+    state.dataError = "";
     await dataService.setUser(null);
     state.route = "home";
+    render();
+    return;
+  }
+  if (action === "retry-data") {
+    button.disabled = true;
+    button.textContent = "連線中…";
+    try {
+      await loadUserData();
+      state.route = "home";
+    } catch (error) {
+      state.dataError = readableAuthError(error);
+    }
     render();
     return;
   }
@@ -581,8 +617,8 @@ async function handleSubmit(event) {
     const stayHours = Number(data.get("estimatedHours") || 0);
     const stayMinutePart = Number(data.get("estimatedMinutePart") || 0);
     const totalStayMinutes = stayHours * 60 + stayMinutePart;
-    if (!Number.isInteger(stayHours) || !Number.isInteger(stayMinutePart) || stayHours < 0 || stayHours > 8 || stayMinutePart < 0 || stayMinutePart > 59 || totalStayMinutes < 1 || totalStayMinutes > 480) {
-      showToast("請輸入 1 分鐘至 8 小時之間的預估停留時間。", "error");
+    if (!Number.isInteger(stayHours) || !Number.isInteger(stayMinutePart) || stayHours < 0 || stayHours > 24 || stayMinutePart < 0 || stayMinutePart > 59 || totalStayMinutes < 1 || totalStayMinutes > 1440) {
+      showToast("請輸入 1 分鐘至 24 小時之間的預估停留時間。", "error");
       return;
     }
     const payload = {
@@ -592,7 +628,6 @@ async function handleSubmit(event) {
       district: String(data.get("district") || "").trim(),
       category: String(data.get("category") || "景點"),
       moodTagIds: data.getAll("moodTagIds"),
-      customTagIds: data.getAll("customTagIds"),
       energyLevel: String(data.get("energyLevel") || "medium"),
       visited: Boolean(data.get("visited")),
       estimatedDurationMinutes: totalStayMinutes,
@@ -641,15 +676,6 @@ async function handleSubmit(event) {
     state.currentDraft = state.itineraryOptions[0] || generateItinerary(state.places, criteria);
     state.route = "results";
     render();
-    return;
-  }
-  if (form.id === "tag-form") {
-    try {
-      await dataService.addTag(String(data.get("name") || ""));
-      await refreshData();
-      render();
-      showToast("自訂標籤已新增");
-    } catch (error) { showToast(error.message, "error"); }
     return;
   }
   if (form.id === "replace-form") {
@@ -776,6 +802,7 @@ async function handleChange(event) {
 }
 
 function render() {
+  if (state.user && state.dataError) return renderDataLoadError();
   if (!state.user) return renderLogin();
   renderShell();
 }
@@ -790,12 +817,9 @@ async function init() {
   catch (error) { state.loginError = readableAuthError(error); }
   if (state.user) {
     try {
-      await dataService.setUser(state.user);
-      await refreshData();
+      await loadUserData();
     } catch (error) {
-      state.loginError = readableAuthError(error);
-      state.user = null;
-      await dataService.setUser(null).catch(() => {});
+      state.dataError = readableAuthError(error);
     }
   }
   render();

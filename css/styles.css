@@ -321,6 +321,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .login-kicker { color: #84938a; font-size: 9px; font-weight: 700; letter-spacing: .17em; }
 .login-card h2 { margin: 12px 0 8px; font-size: 23px; letter-spacing: -.035em; }
 .login-card > p { margin: 0 0 23px; color: #87938c; font-size: 12px; line-height: 1.7; }
+.login-providers { display: grid; gap: 9px; margin-top: 17px; }
+.provider-button { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 15px; border: 1px solid #dce5dd; border-radius: 11px; color: #fffefa; background: var(--green); font-weight: 700; cursor: pointer; }
+.provider-button:hover { background: #153c33; }
+.login-error { display: flex; align-items: flex-start; gap: 7px; margin-top: 13px; padding: 11px 12px; border: 1px solid #efd5ce; border-radius: 10px; color: #8a453d; background: #fff5f2; font-size: 11px; line-height: 1.55; }
+.login-error svg { flex: 0 0 auto; margin-top: 1px; }
 .demo-tag { margin-left: auto; padding: 4px 7px; border-radius: 6px; color: #e8f0e6; background: rgba(255,255,255,.12); font-size: 9px; }
 .demo-note { display: flex; gap: 8px; margin-top: 12px; color: #929c95; font-size: 10px; line-height: 1.55; }
 .demo-dot { width: 7px; height: 7px; flex: 0 0 auto; margin-top: 3px; border-radius: 50%; background: #d5ab5e; }
